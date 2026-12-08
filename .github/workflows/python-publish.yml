@@ -17,46 +17,27 @@ jobs:
     strategy:
       matrix:
         include:
-          # PyPA images provide 3.12-3.15; PyO3 0.27 supports through 3.14.
+          # Build images expose 3.12-3.15; PyO3 0.27 supports through 3.14.
           - target: x86_64
-            container: quay.io/pypa/manylinux2014_x86_64:latest
-            qemu: false
             python-version: "3.12"
           - target: x86_64
-            container: quay.io/pypa/manylinux2014_x86_64:latest
-            qemu: false
             python-version: "3.13"
           - target: x86_64
-            container: quay.io/pypa/manylinux2014_x86_64:latest
-            qemu: false
             python-version: "3.14"
           - target: aarch64
-            container: quay.io/pypa/manylinux2014_aarch64:latest
-            qemu: true
             python-version: "3.12"
           - target: aarch64
-            container: quay.io/pypa/manylinux2014_aarch64:latest
-            qemu: true
             python-version: "3.13"
           - target: aarch64
-            container: quay.io/pypa/manylinux2014_aarch64:latest
-            qemu: true
             python-version: "3.14"
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up QEMU
-        if: matrix.qemu
-        uses: docker/setup-qemu-action@v3
-        with:
-          platforms: all
-      
       - name: Build wheels
         uses: PyO3/maturin-action@v1
         with:
           target: ${{ matrix.target }}
-          manylinux: "2014"
-          container: ${{ matrix.container }}
+          manylinux: auto
           args: --release --out dist -i python${{ matrix.python-version }}
           sccache: 'true'
       

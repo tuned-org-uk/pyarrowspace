@@ -20,44 +20,32 @@ permissions:
 
 jobs:
   linux:
-    runs-on: ubuntu-22.04
+    runs-on: ${{ matrix.platform.runner }}
     strategy:
       matrix:
         platform:
-          - target: x86_64
-            container: quay.io/pypa/manylinux2014_x86_64:latest
+          - runner: ubuntu-22.04
+            target: x86_64
             manylinux: "2014"
-            qemu: false
-          - target: x86
-            container: quay.io/pypa/manylinux2014_i686:latest
+          - runner: ubuntu-22.04
+            target: x86
             manylinux: "2014"
-            qemu: true
-          - target: aarch64
-            container: quay.io/pypa/manylinux2014_aarch64:latest
+          - runner: ubuntu-22.04
+            target: aarch64
             manylinux: "2014"
-            qemu: true
-          - target: armv7
-            container: quay.io/pypa/manylinux_2_31_armv7l:latest
-            manylinux: "2_31"
-            qemu: true
+          - runner: ubuntu-22.04
+            target: armv7
+            manylinux: auto
         python-version: ["3.12", "3.13", "3.14"]
-        # PyPA manylinux/musllinux images currently provide 3.12-3.15.
-        # PyO3 0.27 supports through 3.14, so do not use --find-interpreter.
     steps:
       - uses: actions/checkout@v4
-      - name: Set up QEMU
-        if: matrix.platform.qemu
-        uses: docker/setup-qemu-action@v3
-        with:
-          platforms: all
       - name: Build wheels
         uses: PyO3/maturin-action@v1
         with:
           target: ${{ matrix.platform.target }}
           manylinux: ${{ matrix.platform.manylinux }}
-          container: ${{ matrix.platform.container }}
           args: --release --out dist -i python${{ matrix.python-version }}
-          sccache: ${{ !startsWith(github.ref, 'refs/tags/') }}
+          sccache: ${{ !startsWith(github.ref, 'refs/tags/') && matrix.platform.target != 'armv7' }}
       - name: Upload wheels
         uses: actions/upload-artifact@v4
         with:
@@ -65,36 +53,26 @@ jobs:
           path: dist
 
   musllinux:
-    runs-on: ubuntu-22.04
+    runs-on: ${{ matrix.platform.runner }}
     strategy:
       matrix:
         platform:
-          - target: x86_64
-            container: quay.io/pypa/musllinux_1_2_x86_64:latest
-            qemu: false
-          - target: aarch64
-            container: quay.io/pypa/musllinux_1_2_aarch64:latest
-            qemu: true
-          - target: armv7
-            container: quay.io/pypa/musllinux_1_2_armv7l:latest
-            qemu: true
+          - runner: ubuntu-22.04
+            target: x86_64
+          - runner: ubuntu-22.04
+            target: aarch64
+          - runner: ubuntu-22.04
+            target: armv7
         python-version: ["3.12", "3.13", "3.14"]
-        # Same supported interpreter intersection as the manylinux images.
     steps:
       - uses: actions/checkout@v4
-      - name: Set up QEMU
-        if: matrix.platform.qemu
-        uses: docker/setup-qemu-action@v3
-        with:
-          platforms: all
       - name: Build wheels
         uses: PyO3/maturin-action@v1
         with:
           target: ${{ matrix.platform.target }}
           manylinux: musllinux_1_2
-          container: ${{ matrix.platform.container }}
           args: --release --out dist -i python${{ matrix.python-version }}
-          sccache: ${{ !startsWith(github.ref, 'refs/tags/') }}
+          sccache: ${{ !startsWith(github.ref, 'refs/tags/') && matrix.platform.target != 'armv7' }}
       - name: Upload wheels
         uses: actions/upload-artifact@v4
         with:
@@ -130,7 +108,7 @@ jobs:
           path: dist
 
   macos:
-    runs-on: macos-14
+    runs-on: macos-15
     strategy:
       matrix:
         python-version: ["3.12", "3.13", "3.14"]
