@@ -28,7 +28,9 @@ jobs:
         uses: PyO3/maturin-action@v1
         with:
           target: ${{ matrix.target }}
-          args: --release --out dist --find-interpreter
+          # Explicit cp312-cp314: --find-interpreter discovers the 3.15
+          # interpreters now present in pypa images; pyo3 0.27 refuses them.
+          args: --release --out dist -i /opt/python/cp312-cp312/bin/python -i /opt/python/cp313-cp313/bin/python -i /opt/python/cp314-cp314/bin/python
           sccache: 'true'
           manylinux: auto
       
@@ -50,6 +52,16 @@ jobs:
         with:
           python-version: '3.14'
           architecture: ${{ matrix.target }}
+      
+      # windows-latest pre-seeds CPython 3.15 in the hosted tool cache;
+      # remove 3.15+ so --find-interpreter stays on 3.12-3.14 (pyo3 0.27
+      # supports at most 3.14). Revisit with a pyo3 bump.
+      - name: Cap interpreter discovery to 3.14
+        shell: pwsh
+        run: |
+          Get-ChildItem "C:\hostedtoolcache\windows\Python" -Directory -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match '^3\.(1[5-9]|[2-9][0-9])' } |
+            ForEach-Object { Remove-Item $_.FullName -Recurse -Force }
       
       - name: Build wheels
         uses: PyO3/maturin-action@v1
@@ -75,6 +87,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.14'
+      
+      # See the windows job comment.
+      - name: Cap interpreter discovery to 3.14
+        shell: bash
+        run: rm -rf /Users/runner/hostedtoolcache/Python/3.1[5-9]* || true
       
       - name: Build wheels
         uses: PyO3/maturin-action@v1

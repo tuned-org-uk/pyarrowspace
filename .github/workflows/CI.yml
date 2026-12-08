@@ -41,7 +41,11 @@ jobs:
         uses: PyO3/maturin-action@v1
         with:
           target: ${{ matrix.platform.target }}
-          args: --release --out dist --find-interpreter
+          # Explicit interpreters (cp312-cp314): maturin >=1.16 --find-interpreter
+          # also discovers the new 3.15 (+freethreaded) interpreters in pypa
+          # images and hosted tool caches; pyo3 0.27 hard-errors on 3.15.
+          # Paths confirmed live in the container logs of run 48102407177.
+          args: --release --out dist -i /opt/python/cp312-cp312/bin/python -i /opt/python/cp313-cp313/bin/python -i /opt/python/cp314-cp314/bin/python
           sccache: ${{ !startsWith(github.ref, 'refs/tags/') }}
           manylinux: auto
       - name: Upload wheels
@@ -70,7 +74,7 @@ jobs:
         uses: PyO3/maturin-action@v1
         with:
           target: ${{ matrix.platform.target }}
-          args: --release --out dist --find-interpreter
+          args: --release --out dist -i /opt/python/cp312-cp312/bin/python -i /opt/python/cp313-cp313/bin/python -i /opt/python/cp314-cp314/bin/python
           sccache: ${{ !startsWith(github.ref, 'refs/tags/') }}
           manylinux: musllinux_1_2
       - name: Upload wheels
@@ -94,6 +98,16 @@ jobs:
         with:
           python-version: '3.14'
           architecture: ${{ matrix.platform.target }}
+      # windows-latest images now pre-seed CPython 3.15 in the hosted tool
+      # cache; --find-interpreter would build for it and pyo3 0.27 refuses
+      # (max 3.14). Drop 3.15+ from the cache so discovery stays on
+      # 3.12-3.14. Revisit together with a pyo3 >=0.29 bump.
+      - name: Cap interpreter discovery to 3.14
+        shell: pwsh
+        run: |
+          Get-ChildItem "C:\hostedtoolcache\windows\Python" -Directory -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match '^3\.(1[5-9]|[2-9][0-9])' } |
+            ForEach-Object { Remove-Item $_.FullName -Recurse -Force }
       - name: Build wheels
         uses: PyO3/maturin-action@v1
         with:
@@ -118,6 +132,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.14'
+      # See the windows job comment; the macos image caches live under
+      # /Users/runner/hostedtoolcache/Python.
+      - name: Cap interpreter discovery to 3.14
+        shell: bash
+        run: rm -rf /Users/runner/hostedtoolcache/Python/3.1[5-9]* || true
       - name: Build wheels
         uses: PyO3/maturin-action@v1
         with:
