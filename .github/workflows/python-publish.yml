@@ -16,28 +16,54 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        target: [x86_64, aarch64]
+        include:
+          # PyPA images provide 3.12-3.15; PyO3 0.27 supports through 3.14.
+          - target: x86_64
+            container: quay.io/pypa/manylinux2014_x86_64:latest
+            qemu: false
+            python-version: "3.12"
+          - target: x86_64
+            container: quay.io/pypa/manylinux2014_x86_64:latest
+            qemu: false
+            python-version: "3.13"
+          - target: x86_64
+            container: quay.io/pypa/manylinux2014_x86_64:latest
+            qemu: false
+            python-version: "3.14"
+          - target: aarch64
+            container: quay.io/pypa/manylinux2014_aarch64:latest
+            qemu: true
+            python-version: "3.12"
+          - target: aarch64
+            container: quay.io/pypa/manylinux2014_aarch64:latest
+            qemu: true
+            python-version: "3.13"
+          - target: aarch64
+            container: quay.io/pypa/manylinux2014_aarch64:latest
+            qemu: true
+            python-version: "3.14"
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
+      - name: Set up QEMU
+        if: matrix.qemu
+        uses: docker/setup-qemu-action@v3
         with:
-          python-version: '3.14'
+          platforms: all
       
       - name: Build wheels
         uses: PyO3/maturin-action@v1
         with:
           target: ${{ matrix.target }}
-          # Explicit cp312-cp314: --find-interpreter discovers the 3.15
-          # interpreters now present in pypa images; pyo3 0.27 refuses them.
-          args: --release --out dist -i /opt/python/cp312-cp312/bin/python -i /opt/python/cp313-cp313/bin/python -i /opt/python/cp314-cp314/bin/python
+          manylinux: "2014"
+          container: ${{ matrix.container }}
+          args: --release --out dist -i python${{ matrix.python-version }}
           sccache: 'true'
-          manylinux: auto
       
       - name: Upload wheels
         uses: actions/upload-artifact@v4
         with:
-          name: wheels-linux-${{ matrix.target }}
+          name: wheels-linux-${{ matrix.target }}-py${{ matrix.python-version }}
           path: dist
 
   windows:
@@ -45,35 +71,26 @@ jobs:
     strategy:
       matrix:
         target: [x64]
+        python-version: ["3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.14'
+          python-version: ${{ matrix.python-version }}
           architecture: ${{ matrix.target }}
-      
-      # windows-latest pre-seeds CPython 3.15 in the hosted tool cache;
-      # remove 3.15+ so --find-interpreter stays on 3.12-3.14 (pyo3 0.27
-      # supports at most 3.14). Revisit with a pyo3 bump.
-      - name: Cap interpreter discovery to 3.14
-        shell: pwsh
-        run: |
-          Get-ChildItem "C:\hostedtoolcache\windows\Python" -Directory -ErrorAction SilentlyContinue |
-            Where-Object { $_.Name -match '^3\.(1[5-9]|[2-9][0-9])' } |
-            ForEach-Object { Remove-Item $_.FullName -Recurse -Force }
       
       - name: Build wheels
         uses: PyO3/maturin-action@v1
         with:
           target: ${{ matrix.target }}
-          args: --release --out dist --find-interpreter
+          args: --release --out dist -i python
           sccache: 'true'
       
       - name: Upload wheels
         uses: actions/upload-artifact@v4
         with:
-          name: wheels-windows-${{ matrix.target }}
+          name: wheels-windows-${{ matrix.target }}-py${{ matrix.python-version }}
           path: dist
 
   macos:
@@ -81,29 +98,25 @@ jobs:
     strategy:
       matrix:
         target: [x86_64, aarch64]
+        python-version: ["3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.14'
-      
-      # See the windows job comment.
-      - name: Cap interpreter discovery to 3.14
-        shell: bash
-        run: rm -rf /Users/runner/hostedtoolcache/Python/3.1[5-9]* || true
+          python-version: ${{ matrix.python-version }}
       
       - name: Build wheels
         uses: PyO3/maturin-action@v1
         with:
           target: ${{ matrix.target }}
-          args: --release --out dist --find-interpreter
+          args: --release --out dist -i python
           sccache: 'true'
       
       - name: Upload wheels
         uses: actions/upload-artifact@v4
         with:
-          name: wheels-macos-${{ matrix.target }}
+          name: wheels-macos-${{ matrix.target }}-py${{ matrix.python-version }}
           path: dist
 
   sdist:
