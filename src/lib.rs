@@ -43,7 +43,8 @@ use std::path::PathBuf;
 /// builds, #35 finding 1), `EigenModeRequired` → `ValueError` (item-space
 /// eigen motifs on builds lacking the item→cluster bookkeeping, arrowspace
 /// #165), `InvalidConfig` → `ValueError` (build_energy misconfiguration,
-/// arrowspace #155).
+/// arrowspace #155), `InvalidAlpha` → `ValueError` (out-of-range blend weight
+/// on the multi-weight search API, arrowspace #198).
 fn map_arrow_error(e: ArrowSpaceError) -> PyErr {
     match e {
         ArrowSpaceError::DegenerateLambda { .. } => PyValueError::new_err(format!("{}", e)),
@@ -51,6 +52,7 @@ fn map_arrow_error(e: ArrowSpaceError) -> PyErr {
         ArrowSpaceError::DimensionMismatch { .. } => PyValueError::new_err(format!("{}", e)),
         ArrowSpaceError::EmptyItems => PyValueError::new_err(format!("{}", e)),
         ArrowSpaceError::InvalidConfig { .. } => PyValueError::new_err(format!("{}", e)),
+        ArrowSpaceError::InvalidAlpha { .. } => PyValueError::new_err(format!("{}", e)),
         ArrowSpaceError::EnergyModeRequired { .. } => PyValueError::new_err(format!("{}", e)),
         ArrowSpaceError::EigenModeRequired { .. } => PyValueError::new_err(format!("{}", e)),
     }

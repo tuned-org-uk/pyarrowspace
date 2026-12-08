@@ -374,9 +374,9 @@ dependencies = [
 
 [[package]]
 name = "arrowspace"
-version = "0.30.0"
+version = "0.31.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7b72a92393068d78aa6be826255715d0c3d4e951914233abe3e08b525219d037"
+checksum = "b0a22914a850b4a22803106622dc92055e04521902eaa8d73f81d73b44d622ee"
 dependencies = [
  "approx 0.5.1",
  "arrow",
@@ -1243,7 +1243,7 @@ dependencies = [
 
 [[package]]
 name = "pyarrowspace"
-version = "0.30.0"
+version = "0.31.0"
 dependencies = [
  "arrowspace",
  "numpy",
@@ -1553,12 +1553,13 @@ checksum = "8ed6a63f02c8539c91a8685a86f4099661ba3da017932f6ebbea6de3f0fa7c90"
 
 [[package]]
 name = "smartcore"
-version = "0.6.16"
+version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3fdeed8d6b33ec4ade226c614453e0279adb49e6754a199a718563760f654588"
+checksum = "a2196cf491d76f21d4d1ffa24ea5c26b11c573dd2653609f8b066f6d7b06708a"
 dependencies = [
  "approx 0.5.1",
  "cfg-if",
+ "ndarray",
  "num",
  "num-traits",
  "ordered-float",
