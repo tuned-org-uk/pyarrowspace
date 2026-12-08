@@ -1,6 +1,6 @@
 [package]
 name = "pyarrowspace"
-version = "0.30.0"
+version = "0.31.0"
 edition = "2024"
 description = "Spectral vector search with taumode (λτ) indexing"
 authors = ["Lorenzo <tunedconsulting@gmail.com>"]
@@ -41,12 +41,12 @@ name = "arrowspace"
 crate-type = ["cdylib"]
 
 [dependencies]
-arrowspace = { version = "0.30.0", features = ["storage", "filter_banks"] }
+arrowspace = { version = "0.31.0", features = ["storage", "filter_banks"] }
 pyo3 = { version = "0.27.1", features = ["extension-module"] }
 pyo3-log = "0.13"
 numpy = "0.27.0"
 rayon = "1.8"
-smartcore = "^0.6"
+smartcore = "^0.8"
 sprs = "0.11.4"
 
 [profile.release]
