@@ -36,5 +36,9 @@ aspace, gl = builder.build(graph_params, items)
 
 assert aspace.nclusters == 2
 
-query = np.array(items[2] * 1.05, dtype=np.float64)
+# Scaling cannot lift the minimum row off the Fixed(1.0) floor.
+assert np.count_nonzero(aspace.lambdas() < 1e-12) <= 1
+seed = int(np.argmax(aspace.lambdas()))
+query = np.array(items[seed] * 1.05, dtype=np.float64)
 results = aspace.search(query, gl, tau=0.7)
+assert results[0][0] == seed

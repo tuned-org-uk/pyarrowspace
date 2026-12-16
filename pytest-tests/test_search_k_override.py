@@ -7,22 +7,6 @@ New signature: `search(item, gl, tau, k=None)` / `search_batch(items, gl, tau,
 k=None)`, defaulting to `graph_params.topk`. Backwards compatible.
 """
 import inspect
-import numpy as np
-import pytest
-
-from arrowspace import ArrowSpaceBuilder
-
-
-@pytest.fixture(scope="module")
-def normal_index():
-    items = np.random.default_rng(0).standard_normal((120, 48))
-    items /= np.linalg.norm(items, axis=1, keepdims=True)
-    a, gl = (
-        ArrowSpaceBuilder().with_seed(42)
-        .with_dims_reduction(False, None)
-        .with_sampling("simple", 1.0)
-    ).build({"eps": 1.29, "k": 29, "topk": 14, "p": 2.0, "sigma": None}, items)
-    return a, gl, items
 
 
 def test_search_accepts_k_kwarg(normal_index):

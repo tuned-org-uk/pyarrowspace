@@ -6,7 +6,7 @@ search type: search_linear_sorted
 dataset: tests/data/eigenmaps_controlled.parquet — 1000 items x 128 dims,
 3 orthonormal clusters of increasing sparsity (see tests/data/CALIBRATION.md)
 
-Semantics under arrowspace 0.28.0 (post #167 DenseMatrix layout fix):
+Semantics under arrowspace 0.33.0 with Fixed(1.0):
 
 search_linear_sorted is a lambda-proximity scan, not cosine search: it
 returns up to k items whose normalised lambda falls inside the query's band
@@ -60,16 +60,17 @@ energy_params = {
     "candidate_m": 40,
 }
 
-aspace, gl = ArrowSpaceBuilder().build_energy(
+aspace, gl = ArrowSpaceBuilder().with_seed(3407).build_energy(
     items, energy_params=energy_params, graph_params=graph_params
 )
 
-# Lambdas are min-max normalised to [0, 1]; the minimum subcentroid anchors
-# an exact-zero floor, so at least one item sits at 0 by construction.
+# Normalisation is over subcentroids. The minimum subcentroid need not
+# have any assigned items, so the item minimum can be positive.
 lam = aspace.lambdas()
 print("lambda stats", lam.min(), lam.max(), lam.mean())
 assert(lam.min() >= 0.0 and lam.max() <= 1.0)
-assert(int(np.sum(np.abs(lam) < 1e-12)) >= 1)  # min-max normalisation floor
+assert int(np.sum(np.abs(lam) < 1e-12)) <= 1
+assert np.ptp(lam) > 0.9
 
 for seed in (0, 500, 900):        # one query per planted cluster
     for k in (3, 5):
@@ -82,20 +83,16 @@ for seed in (0, 500, 900):        # one query per planted cluster
         assert(hits == hits_again)                      # deterministic
         scores = [s for _, s in hits]
         assert(scores == sorted(scores))                # lambda-ascending
-        # Hits share the query's lambda band (std_dev / 2^p around lambda_q,
-        # p=2 here), so any two hits differ by at most twice that width.
-        # On this fixture every observed hit lands in a single lambda bucket
-        # (spread 0.0); 0.2 is a deliberately loose ceiling that still catches
-        # band leakage into the clusters' disjoint lambda ranges.
-        assert(max(scores) - min(scores) <= 0.2)
+        # The two sparser clusters now overlap. Test the actual query band.
+        center, _ = aspace.prepare_query_with_bands(query, gl)
+        assert all(abs(s - center) <= np.std(lam) / 2**graph_params["p"] for s in scores)
         hit_clusters = set(labels[idx] for idx, _ in hits)
         assert(len(hit_clusters) == 1)                  # one subcentroid's bucket
 
-# The low-lambda cluster retrieves its own items: its bucket anchors the
-# band the query maps into.
-query = np.array(items[500] * 1.05, dtype=np.float64)
+# The dense cluster has an isolated high-lambda bucket.
+query = np.array(items[0] * 1.05, dtype=np.float64)
 hits = aspace.search_linear_sorted(query, gl, 5)
-assert(all(labels[idx] == labels[500] for idx, _ in hits))
+assert(all(labels[idx] == labels[0] for idx, _ in hits))
 
 # Positive query scaling does not move the lambda band.
 q1 = np.array(items[0] * 1.05, dtype=np.float64)
