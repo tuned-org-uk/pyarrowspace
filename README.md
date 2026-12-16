@@ -98,7 +98,7 @@ graph_params: dict = {
 aspace, gl = ArrowSpaceBuilder().build(graph_params, items)
 
 # Search comparable items
-# defaults: k = nitems, alpha = 0.9, beta = 0.1
+# The result count defaults to graph_params["topk"].
 query: np.array = np.array(
     [0.05, 0.2, 0.25],
     dtype = np.float64
@@ -114,3 +114,28 @@ hits: list = aspace.search(query, gl, tau)
 print(hits)
 # [ (0, 0.989743318610787), (1, 0.7565344158360029), (2, 0.22151940739207396) ]
 ```
+
+## Index and search weights
+
+From 0.33, `ArrowSpaceBuilder()` uses `Fixed(1.0)` to prepare EigenMaps
+items and queries. This maps Rayleigh energy `E` to `E / (E + 1)` before
+corpus normalisation. To use the previous policy, call
+`ArrowSpaceBuilder().with_taumode("median")`. Loading an index restores
+its stored policy. Rebuild an existing index to change its policy.
+
+`search` and `search_batch` use a separate `tau` to weight cosine similarity.
+At `tau=1.0`, accepted queries rank by cosine alone. Query preparation can
+still reject a degenerate vector. Exact score ties use ascending row index.
+
+The [fixed-graph controls](pytest-tests/test_fixed_graph_collision.py)
+isolate two effects on a four-feature path (#47, #48):
+
+- At equal Rayleigh energy and equal floored medians, different edge
+  dispersions give different `Median` values but equal `Fixed(1.0)` values.
+  In general, changing the median also changes the energy scale.
+- The two interior unit vectors have identical energy, dispersion and
+  cosine for the test query. Neither policy can resolve this tie, even
+  though a signed difference on the last edge distinguishes the vectors.
+
+These controls test the scoring mechanism. They do not establish which
+policy gives better retrieval across encoders.

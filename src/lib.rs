@@ -12,6 +12,7 @@ use ::arrowspace::core::{ArrowItem, ArrowSpace};
 use ::arrowspace::error::ArrowSpaceError;
 use ::arrowspace::filter_bank::{BandEdges, FilterBankConfig};
 use ::arrowspace::graph::GraphLaplacian;
+use ::arrowspace::search::taumode::TauMode;
 use ::arrowspace::analysis::motives::Motives;
 use ::arrowspace::analysis::subgraphs::*;
 
@@ -382,7 +383,7 @@ impl PyArrowSpace {
         Ok(arr.reshape(shape)?)
     }
 
-    /// taumode search using eigenmaps (use build).
+    /// EigenMaps search. Scores descend; exact ties use ascending row index.
     ///
     /// `k` overrides the number of retrieved neighbours (defaults to the index's
     /// `topk`). Passing `k=None` keeps the build-time `topk`. Separating the
@@ -425,7 +426,8 @@ impl PyArrowSpace {
             .map_err(map_arrow_error)?)
     }
 
-    /// Batch taumode search. Degenerate rows (lambda ~0) yield `None` in that
+    /// Batch search uses the same score and tie order as `search`.
+    /// Degenerate rows (lambda ~0) yield `None` in that
     /// slot instead of aborting the whole batch — partial-failure tolerant, so
     /// whole-corpus work survives a single bad row. Valid rows are never
     /// discarded because of a later degenerate one. See #25 item 1.
@@ -758,11 +760,26 @@ impl PyArrowSpaceBuilder {
     #[new]
     pub fn new() -> Self {
         Self {
-            inner: RustBuilder::new(),
+            inner: RustBuilder::new().with_synthesis(TauMode::Fixed(1.0)),
             persistence_info: None,
         }
     }
     
+    /// Set index and query preparation to "fixed" (Fixed(1.0), default)
+    /// or "median" (the previous default). Search tau is independent.
+    pub fn with_taumode<'a>(
+        mut slf: PyRefMut<'a, Self>,
+        mode: &str,
+    ) -> PyResult<PyRefMut<'a, Self>> {
+        let synthesis = match mode {
+            "fixed" => TauMode::Fixed(1.0),
+            "median" => TauMode::Median,
+            _ => return Err(PyValueError::new_err("taumode must be 'fixed' or 'median'")),
+        };
+        slf.inner = slf.inner.clone().with_synthesis(synthesis);
+        Ok(slf)
+    }
+
     pub fn with_seed(mut slf: PyRefMut<Self>, seed: u64) -> PyRefMut<Self> {
         slf.inner = slf.inner.clone().with_seed(seed);
         slf

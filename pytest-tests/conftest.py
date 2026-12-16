@@ -55,4 +55,8 @@ def normal_index():
         .with_dims_reduction(False, None)
         .with_sampling("simple", 1.0)
     ).build({"eps": 1.29, "k": 29, "topk": 14, "p": 2.0, "sigma": None}, items)
-    return a, gl, items
+    # Fixed(1.0) is scale invariant: scaling the minimum row still gives
+    # a degenerate query. Supply valid queries for the batch contracts.
+    valid = a.lambdas() > 1e-12
+    assert np.count_nonzero(~valid) <= 1
+    return a, gl, items[valid] * 1.2

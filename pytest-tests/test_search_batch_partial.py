@@ -9,21 +9,8 @@ raises (correct — it is the batch semantics that need partial-failure
 tolerance).
 """
 import numpy as np
-import pytest
 
 from arrowspace import ArrowSpaceBuilder
-
-
-@pytest.fixture(scope="module")
-def normal_index():
-    items = np.random.default_rng(0).standard_normal((120, 48))
-    items /= np.linalg.norm(items, axis=1, keepdims=True)
-    a, gl = (
-        ArrowSpaceBuilder().with_seed(42)
-        .with_dims_reduction(False, None)
-        .with_sampling("simple", 1.0)
-    ).build({"eps": 1.29, "k": 29, "topk": 14, "p": 2.0, "sigma": None}, items)
-    return a, gl, items
 
 
 def test_batch_with_one_degenerate_row_returns_none_for_that_row_only(normal_index):
